@@ -47,7 +47,8 @@ public class Length implements PathFunction {
             // for length - to the wildcard such that we request all of its children so we can get back an array and
             // take its length.
             Parameter lengthOfParameter = parameters.get(0);
-            if (!lengthOfParameter.getPath().isFunctionPath()) {
+            // A literal parameter (number, string, object, array) has no path; it is ignored, as for length(true).
+            if (lengthOfParameter.getPath() != null && !lengthOfParameter.getPath().isFunctionPath()) {
                 Path path = lengthOfParameter.getPath();
                 if (path instanceof CompiledPath) {
                     RootPathToken root = ((CompiledPath) path).getRoot();
@@ -60,9 +61,11 @@ public class Length implements PathFunction {
                     }
                 }
             }
-            Object innerModel = parameters.get(0).getPath().evaluate(model, model, ctx.configuration()).getValue();
-            if (ctx.configuration().jsonProvider().isArray(innerModel)) {
-                return ctx.configuration().jsonProvider().length(innerModel);
+            if (lengthOfParameter.getPath() != null) {
+                Object innerModel = lengthOfParameter.getPath().evaluate(model, model, ctx.configuration()).getValue();
+                if (ctx.configuration().jsonProvider().isArray(innerModel)) {
+                    return ctx.configuration().jsonProvider().length(innerModel);
+                }
             }
         }
         if (ctx.configuration().jsonProvider().isArray(model)) {
