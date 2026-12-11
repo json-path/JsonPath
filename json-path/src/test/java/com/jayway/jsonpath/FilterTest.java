@@ -343,6 +343,7 @@ public class FilterTest extends BaseTest {
     @Test
     public void not_array_all_evals() {
         assertThat(filter(where("string-key").all("a","b")).apply(createPredicateContext(json))).isEqualTo(false);
+        assertThat(filter(where("obj").all("a","b")).apply(createPredicateContext(json))).isEqualTo(false);
     }
 
     //----------------------------------------------------------------------------
