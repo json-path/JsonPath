@@ -47,18 +47,20 @@ public class ScanPathToken extends PathToken {
     public static void walkArray(PathToken pt, String currentPath, PathRef parent, Object model, EvaluationContextImpl ctx, Predicate predicate) {
 
         if (predicate.matches(model)) {
-            if (pt.isLeaf()) {
-                pt.evaluate(currentPath, parent, model, ctx);
-            } else {
-                PathToken next = pt.next();
-                Iterable<?> models = ctx.jsonProvider().toIterable(model);
+            PathToken target = pt instanceof PredicatePathToken && !pt.isLeaf() ? pt.next() : pt;
+            if (!pt.isLeaf() && target instanceof ArrayIndexToken indexes) {
+                indexes.evaluateScan(currentPath, model, ctx);
+            } else if (target instanceof WildcardPathToken && !target.isLeaf()) {
+                PathToken next = target.next();
                 int idx = 0;
-                for (Object evalModel : models) {
+                for (Object evalModel : ctx.jsonProvider().toIterable(model)) {
                     String evalPath = currentPath + "[" + idx + "]";
-                    next.setUpstreamArrayIndex(idx);
-                    next.evaluate(evalPath, parent, evalModel, ctx);
+                    PathRef ref = ctx.forUpdate() ? PathRef.create(model, idx) : PathRef.NO_OP;
+                    next.evaluate(evalPath, ref, evalModel, ctx);
                     idx++;
                 }
+            } else {
+                target.evaluate(currentPath, parent, model, ctx);
             }
         }
 
