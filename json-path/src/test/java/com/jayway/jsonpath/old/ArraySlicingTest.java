@@ -1,10 +1,16 @@
 package com.jayway.jsonpath.old;
 
+import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.JsonPath;
+import com.jayway.jsonpath.Option;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -86,25 +92,27 @@ public class ArraySlicingTest {
         assertThat(result, Matchers.contains(1, 3, 5));
     }
 
+    @ParameterizedTest
+    @MethodSource("negativeBounds")
+    public void slice_between_with_negative_bounds(String path, List<Integer> expected) {
+        List<Integer> result = JsonPath.read("[0, 1, 2, 3, 4]", path);
+        assertEquals(expected, result);
+    }
 
-    @Test
-    public void slice_between_with_negative_from() {
-        // Negative "from" must be normalized against the array length, like sliceFrom.
-        // $[-2:4] on a 5-element array -> from index 3, to index 4 -> [3] (#1076).
-        // Previously "from" was not normalized, so the slice looped from -2 and
-        // wrapped around, producing a duplicated/shifted result.
-        List<Integer> result = JsonPath.read("[0, 1, 2, 3, 4]", "$[-2:4]");
-        assertThat(result, Matchers.contains(3));
+    private static Stream<Arguments> negativeBounds() {
+        return Stream.of(
+                Arguments.of("$[-2:4]", List.of(3)),
+                Arguments.of("$[1:-1]", List.of(1, 2, 3)),
+                Arguments.of("$[-6:2]", List.of(0, 1)),
+                Arguments.of("$[-3:2]", List.of())
+        );
     }
 
     @Test
-    public void slice_between_with_negative_to() {
-        // Negative "to" must be normalized against the array length, like sliceTo.
-        // $[1:-1] on a 5-element array -> from 1, to 4 -> [1, 2, 3] (#1076).
-        // Previously "to" was only clamped via Math.min(length, to), so a negative
-        // "to" made from >= to and returned an empty list.
-        List<Integer> result = JsonPath.read("[0, 1, 2, 3, 4]", "$[1:-1]");
-        assertThat(result, Matchers.contains(1, 2, 3));
+    public void slice_between_negative_bounds_returns_absolute_paths() {
+        Configuration configuration = Configuration.builder().options(Option.AS_PATH_LIST).build();
+        List<String> paths = JsonPath.using(configuration).parse(JSON_ARRAY).read("$[-3:-1]");
+        assertThat(paths, Matchers.contains("$[4]", "$[5]"));
     }
 
 }
