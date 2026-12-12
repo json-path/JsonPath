@@ -45,14 +45,13 @@ public class ArraySliceToken extends ArrayPathToken {
         }
     }
 
+    private static int normalizeBound(int index, int length) {
+        return index < 0 ? Math.max(0, length + index) : Math.min(index, length);
+    }
+
     private void sliceFrom(String currentPath, PathRef parent, Object model, EvaluationContextImpl ctx) {
         int length = ctx.jsonProvider().length(model);
-        int from = operation.from();
-        if (from < 0) {
-            //calculate slice start from array length
-            from = length + from;
-        }
-        from = Math.max(0, from);
+        int from = normalizeBound(operation.from(), length);
 
         logger.debug("Slice from index on array with length: {}. From index: {} to: {}. Input: {}", length, from, length - 1, toString());
 
@@ -66,10 +65,8 @@ public class ArraySliceToken extends ArrayPathToken {
 
     private void sliceBetween(String currentPath, PathRef parent, Object model, EvaluationContextImpl ctx) {
         int length = ctx.jsonProvider().length(model);
-        int from = operation.from();
-        int to = operation.to();
-
-        to = Math.min(length, to);
+        int from = normalizeBound(operation.from(), length);
+        int to = normalizeBound(operation.to(), length);
 
         if (from >= to || length == 0) {
             return;
@@ -87,12 +84,7 @@ public class ArraySliceToken extends ArrayPathToken {
         if (length == 0) {
             return;
         }
-        int to = operation.to();
-        if (to < 0) {
-            //calculate slice end from array length
-            to = length + to;
-        }
-        to = Math.min(length, to);
+        int to = normalizeBound(operation.to(), length);
 
         logger.debug("Slice to index on array with length: {}. From index: 0 to: {}. Input: {}", length, to, toString());
 
