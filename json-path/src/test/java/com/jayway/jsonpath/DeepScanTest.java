@@ -1,6 +1,9 @@
 package com.jayway.jsonpath;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -128,63 +131,81 @@ public class DeepScanTest extends BaseTest {
     }
 
     @Test
-    public void when_deep_scanning_wildcard_before_leaf_property_works() {
-        Object result = JsonPath.parse(JSON_DOCUMENT).read("$..*.title");
-        assertThat(result).asList().containsExactly(
+    public void deep_scan_wildcard_returns_all_book_titles() {
+        List<String> titles = using(JACKSON_CONFIGURATION).parse(JSON_DOCUMENT)
+                .read("$..*.title", new TypeRef<List<String>>() {});
+        assertThat(titles).containsExactly(
                 "Sayings of the Century", "Sword of Honour", "Moby Dick", "The Lord of the Rings");
     }
 
     @Test
-    public void when_deep_scanning_single_array_index_before_leaf_property_works() {
-        Object result = JsonPath.parse(JSON_DOCUMENT).read("$..[2].author");
-        assertThat(result).asList().containsExactly("Herman Melville");
+    public void deep_scan_returns_only_the_requested_author() {
+        List<String> authors = parse(JSON_DOCUMENT).read("$..[2].author");
+        assertThat(authors).containsExactly("Herman Melville");
     }
 
     @Test
-    public void when_deep_scanning_multiple_array_indexes_before_leaf_property_works() {
-        Object result = JsonPath.parse(JSON_DOCUMENT).read("$..[0,2].author");
-        assertThat(result).asList().containsExactly("Nigel Rees", "Herman Melville");
+    public void deep_scan_respects_index_order_and_duplicates() {
+        List<String> authors = parse(JSON_DOCUMENT).read("$..[2,0,2].author");
+        assertThat(authors).containsExactly("Herman Melville", "Nigel Rees", "Herman Melville");
     }
 
     @Test
-    public void when_deep_scanning_function_parameter_with_scan_wildcard_does_not_throw() {
-        // $..* feeds Length through a wildcard that is mounted on the parameter
-        // path without a previous link; the leaf filter must not dereference it
-        // the function mounts its wildcard on the parameter path without a
-        // previous link, so the leaf filter must not dereference it; the
-        // values match the completed deep scan results after this fix
-        Object result = JsonPath.parse(JSON_DOCUMENT).read("$..*.length()");
-        assertThat(result).isEqualTo(31);
+    public void deep_scan_applies_the_slice_before_reading_properties() {
+        List<String> authors = parse(JSON_DOCUMENT).read("$..[1:3].author");
+        assertThat(authors).containsExactly("Evelyn Waugh", "Herman Melville");
+    }
 
-        result = JsonPath.parse(JSON_DOCUMENT).read("$..[0].length()");
-        assertThat(result).isEqualTo(18);
-
-        result = JsonPath.parse(JSON_DOCUMENT).read("$..[*].length()");
-        assertThat(result).isEqualTo(31);
+    @ParameterizedTest
+    @MethodSource("com.jayway.jsonpath.Configurations#configurations")
+    public void deep_scan_resolves_negative_indexes_in_each_array(Configuration conf) {
+        String json = "[[{\"id\":\"a\"},{\"id\":\"b\"}],[],[{\"id\":\"c\"}]]";
+        List<String> ids = using(conf).parse(json).read("$..[-1].id", List.class);
+        assertThat(ids).containsExactly("b", "c");
     }
 
     @Test
-    public void when_deep_scanning_double_wildcard_after_fix() {
-        // the same fix family: a wildcard fed by a deep scan used to drop
-        // every result, so the second wildcard received nothing
-        Object result = JsonPath.parse(JSON_DOCUMENT).read("$..*.*");
-        assertThat(result).asList().hasSize(31);
+    public void deep_scan_does_not_require_properties_on_unselected_elements() {
+        Configuration conf = JSON_SMART_CONFIGURATION.addOptions(Option.REQUIRE_PROPERTIES);
+        List<Integer> ids = using(conf).parse("[{}, {\"id\":2}]").read("$..[1].id");
+        assertThat(ids).containsExactly(2);
     }
 
     @Test
-    public void when_deep_scanning_slice_before_leaf_property_accepts_all_elements() {
-        // documented boundary: a slice upstream accepts every fed element, the
-        // exact [from,to) range would need the array length at the leaf
-        Object result = JsonPath.parse(JSON_DOCUMENT).read("$..[1:3].author");
-        assertThat(result).asList().containsExactly(
-                "Nigel Rees", "Evelyn Waugh", "Herman Melville", "J. R. R. Tolkien");
+    public void deep_scan_updates_only_the_selected_branch() {
+        DocumentContext document = parse("[{\"item\":{\"id\":1}},{\"item\":{\"id\":2}}]");
+        document.set("$..[0].item.id", 3);
+        assertThat(document.read("$[*].item.id", List.class)).containsExactly(3, 2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"$..[-2,1][?(@.id)]", "$..*[?(@.id == 2)]"})
+    public void deep_scan_deletes_only_the_selected_element(String path) {
+        DocumentContext document = parse("[{\"id\":1},{\"id\":2},{\"id\":3}]");
+        document.delete(path);
+        assertThat(document.read("$[*].id", List.class)).containsExactly(1, 3);
     }
 
     @Test
-    public void when_deep_scanning_negative_index_before_leaf_property_returns_empty() {
-        // pre-existing: negative indexes never match the fed element indexes
-        Object result = JsonPath.parse(JSON_DOCUMENT).read("$..[-1].author");
-        assertThat(result).asList().isEmpty();
+    public void deep_scan_applies_the_next_index_to_the_matching_array() {
+        String json = "[[], [{\"id\":1},{\"id\":2}]]";
+        List<Integer> ids = using(JSON_ORG_CONFIGURATION).parse(json).read("$..[?(@.length() != 1)][0].id", List.class);
+        assertThat(ids).containsExactly(1);
+    }
+
+    @Test
+    public void deep_scan_returns_only_matching_objects_when_the_array_matches() {
+        String json = "[{\"price\":1,\"color\":\"red\"},{\"price\":2,\"color\":\"blue\"}]";
+        List<String> colors = parse(json).read("$..[?(@.price != 1)].color");
+        assertThat(colors).containsExactly("blue");
+    }
+
+    @Test
+    public void deep_scan_counts_children_of_selected_elements() {
+        DocumentContext document = parse("[{\"a\":1},{\"b\":2,\"c\":3}]");
+        assertThat(document.read("$..*.*", List.class)).containsExactly(1, 2, 3);
+        assertThat(document.read("$..*.length()", Integer.class)).isEqualTo(3);
+        assertThat(document.read("$..[0].length()", Integer.class)).isEqualTo(1);
     }
 
     @Test

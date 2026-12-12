@@ -16,7 +16,7 @@ package com.jayway.jsonpath.internal.path;
 
 import com.jayway.jsonpath.internal.PathRef;
 
-import static java.lang.String.format;
+import java.util.stream.IntStream;
 
 public class ArrayIndexToken extends ArrayPathToken {
 
@@ -39,14 +39,20 @@ public class ArrayIndexToken extends ArrayPathToken {
         }
     }
 
-    @Override
-    public String getPathFragment() {
-        return arrayIndexOperation.toString();
+    void evaluateScan(String currentPath, Object model, EvaluationContextImpl ctx) {
+        int length = ctx.jsonProvider().length(model);
+        IntStream indexes = arrayIndexOperation.indexes().stream()
+                .mapToInt(index -> index < 0 ? length + index : index)
+                .filter(index -> index >= 0 && index < length);
+        if (ctx.forUpdate()) {
+            indexes = indexes.distinct();
+        }
+        indexes.forEach(index -> handleArrayIndex(index, currentPath, model, ctx));
     }
 
     @Override
-    public boolean acceptsUpstreamArrayIndex(int index) {
-        return arrayIndexOperation.indexes().contains(index);
+    public String getPathFragment() {
+        return arrayIndexOperation.toString();
     }
 
     @Override

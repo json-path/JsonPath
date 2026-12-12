@@ -29,23 +29,6 @@ public abstract class PathToken {
     private PathToken next;
     private Boolean definite = null;
     private Boolean upstreamDefinite = null;
-    private int upstreamArrayIndex = -1;
-
-
-    public void setUpstreamArrayIndex(int idx){
-        upstreamArrayIndex = idx;
-    }
-
-    /**
-     * Whether an array element at the given index, reached by a deep scan
-     * iterating an array, satisfies this token's own selection so that its
-     * leaf properties may contribute to the result. Only explicit array
-     * index tokens restrict the selection; wildcard, slice, scan, property
-     * and predicate tokens accept every element.
-     */
-    public boolean acceptsUpstreamArrayIndex(int index) {
-        return true;
-    }
 
     PathToken appendTailToken(PathToken next) {
         this.next = next;
@@ -92,12 +75,7 @@ public abstract class PathToken {
             }
             PathRef pathRef = ctx.forUpdate() ? PathRef.create(model, property) : PathRef.NO_OP;
             if (isLeaf()) {
-                // A token without a previous link is mounted by a function parameter
-                // evaluation (see Length), so there is no path constraint to apply
-                if (upstreamArrayIndex == -1 || prev() == null
-                        || prev().acceptsUpstreamArrayIndex(upstreamArrayIndex)) {
-                    ctx.addResult(evalPath, pathRef, propertyVal);
-                }
+                ctx.addResult(evalPath, pathRef, propertyVal);
             }
             else {
                 next().evaluate(evalPath, pathRef, propertyVal, ctx);
