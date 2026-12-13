@@ -18,6 +18,36 @@ public class WriteTest extends BaseTest {
     private static final Map<String, Object> EMPTY_MAP = emptyMap();
 
     @Test
+    void duplicateArrayIndexesPreserveReadMultiplicityButDeleteOnce() {
+        JsonPath path = JsonPath.compile("$[2,0,2]");
+        DocumentContext items = parse("[10,20,30,40]");
+
+        assertThat(items.<List<Integer>>read(path)).containsExactly(30, 10, 30);
+        items.delete(path);
+
+        assertThat(items.<List<Integer>>read("$")).containsExactly(20, 40);
+        assertThat(parse("[1,2,3]").<List<Integer>>read(path)).containsExactly(3, 1, 3);
+    }
+
+    @Test
+    void repeatedParentIndexesApplyAMappingOncePerSelectedItem() {
+        DocumentContext orders = parse("[{\"count\":1},{\"count\":1}]");
+
+        orders.map("$[1,0,1].count", (value, configuration) -> (Integer) value + 1);
+
+        assertThat(orders.<List<Integer>>read("$[*].count")).containsExactly(2, 2);
+    }
+
+    @Test
+    void duplicateIndexesAreScopedToEachArray() {
+        DocumentContext groups = parse("[[1,2,3],[4,5,6]]");
+
+        groups.delete("$[*][0,0]");
+
+        assertThat(groups.<List<Integer>>read("$[*][*]")).containsExactly(2, 3, 5, 6);
+    }
+
+    @Test
     public void an_array_child_property_can_be_updated() {
 
         Object o = parse(JSON_DOCUMENT).set("$.store.book[*].display-price", 1).json();
