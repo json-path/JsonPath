@@ -16,14 +16,18 @@ package com.jayway.jsonpath.internal.path;
 
 import com.jayway.jsonpath.internal.PathRef;
 
-import static java.lang.String.format;
+import java.util.List;
 
 public class ArrayIndexToken extends ArrayPathToken {
 
     private final ArrayIndexOperation arrayIndexOperation;
+    private final List<Integer> updateIndexes;
 
     ArrayIndexToken(final ArrayIndexOperation arrayIndexOperation) {
         this.arrayIndexOperation = arrayIndexOperation;
+        // Reads preserve repeats. Applying a delete twice would remove the next element too.
+        List<Integer> indexes = arrayIndexOperation.indexes();
+        this.updateIndexes = indexes.size() > 1 ? indexes.stream().distinct().toList() : indexes;
     }
 
     @Override
@@ -33,8 +37,8 @@ public class ArrayIndexToken extends ArrayPathToken {
         if (arrayIndexOperation.isSingleIndexOperation()) {
             handleArrayIndex(arrayIndexOperation.indexes().get(0), currentPath, model, ctx);
         } else {
-            for (Integer index : arrayIndexOperation.indexes()) {
-                handleArrayIndex(index, currentPath,  model, ctx);
+            for (Integer index : ctx.forUpdate() ? updateIndexes : arrayIndexOperation.indexes()) {
+                handleArrayIndex(index, currentPath, model, ctx);
             }
         }
     }
