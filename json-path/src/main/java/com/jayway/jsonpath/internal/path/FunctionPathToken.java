@@ -2,12 +2,14 @@ package com.jayway.jsonpath.internal.path;
 
 import com.jayway.jsonpath.internal.Path;
 import com.jayway.jsonpath.internal.PathRef;
+import com.jayway.jsonpath.internal.function.ParamType;
 import com.jayway.jsonpath.internal.function.Parameter;
 import com.jayway.jsonpath.internal.function.PathFunction;
 import com.jayway.jsonpath.internal.function.PathFunctionFactory;
 import com.jayway.jsonpath.internal.function.latebinding.JsonLateBindingValue;
 import com.jayway.jsonpath.internal.function.latebinding.PathLateBindingValue;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -37,8 +39,8 @@ public class FunctionPathToken extends PathToken {
     @Override
     public void evaluate(String currentPath, PathRef parent, Object model, EvaluationContextImpl ctx) {
         PathFunction pathFunction = PathFunctionFactory.newFunction(functionName);
-        evaluateParameters(currentPath, parent, model, ctx);
-        Object result = pathFunction.invoke(currentPath, parent, model, ctx, functionParams);
+        List<Parameter> parameters = evaluateParameters(ctx);
+        Object result = pathFunction.invoke(currentPath, parent, model, ctx, parameters);
         ctx.addResult(currentPath + "." + functionName, parent, result);
         cleanWildcardPathToken();
         if (!isLeaf()) {
@@ -63,27 +65,30 @@ public class FunctionPathToken extends PathToken {
         }
     }
 
-    private void evaluateParameters(String currentPath, PathRef parent, Object model, EvaluationContextImpl ctx) {
+    private List<Parameter> evaluateParameters(EvaluationContextImpl ctx) {
+        if (functionParams == null || functionParams.isEmpty()) {
+            return functionParams;
+        }
 
-        if (null != functionParams) {
-            for (Parameter param : functionParams) {
-                switch (param.getType()) {
-                    case PATH:
-                        PathLateBindingValue pathLateBindingValue = new PathLateBindingValue(param.getPath(), ctx.rootDocument(), ctx.configuration());
-                        if (!param.hasEvaluated()||!pathLateBindingValue.equals(param.getILateBingValue())) {
-                            param.setLateBinding(pathLateBindingValue);
-                            param.setEvaluated(true);
-                        }
-                        break;
-                    case JSON:
-                        if (!param.hasEvaluated()) {
-                            param.setLateBinding(new JsonLateBindingValue(ctx.configuration().jsonProvider(), param));
-                            param.setEvaluated(true);
-                        }
-                        break;
+        // A nested read can reuse the compiled token before the outer function is invoked.
+        // Copy the argument list only when there are document-dependent values to bind.
+        List<Parameter> parameters = functionParams;
+        for (int i = 0; i < functionParams.size(); i++) {
+            Parameter param = functionParams.get(i);
+            if (param.getType() == ParamType.PATH) {
+                if (parameters == functionParams) {
+                    parameters = new ArrayList<>(functionParams);
                 }
+                Parameter bound = new Parameter(param.getPath());
+                bound.setLateBinding(new PathLateBindingValue(param.getPath(), ctx.rootDocument(), ctx.configuration()));
+                bound.setEvaluated(true);
+                parameters.set(i, bound);
+            } else if (!param.hasEvaluated()) {
+                param.setLateBinding(new JsonLateBindingValue(ctx.configuration().jsonProvider(), param));
+                param.setEvaluated(true);
             }
         }
+        return parameters;
     }
 
     /**
