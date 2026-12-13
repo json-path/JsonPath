@@ -29,7 +29,6 @@ import com.jayway.jsonpath.spi.cache.CacheProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Arrays;
 import java.util.List;
 
 import static com.jayway.jsonpath.JsonPath.compile;
@@ -214,13 +213,16 @@ public class JsonContext implements DocumentContext {
     }
 
     private JsonPath pathFromCache(String path, Predicate[] filters) {
+        // Compiled paths retain their predicates. A description cannot identify a
+        // caller's predicate or the state it captures, so only cache standalone paths.
+        if (filters != null && filters.length > 0) {
+            return compile(path, filters);
+        }
         Cache cache = CacheProvider.getCache();
-        String cacheKey = filters == null || filters.length == 0
-            ? path : Utils.concat(path, Arrays.toString(filters));
-        JsonPath jsonPath = cache.get(cacheKey);
+        JsonPath jsonPath = cache.get(path);
         if (jsonPath == null) {
             jsonPath = compile(path, filters);
-            cache.put(cacheKey, jsonPath);
+            cache.put(path, jsonPath);
         }
         return jsonPath;
     }
