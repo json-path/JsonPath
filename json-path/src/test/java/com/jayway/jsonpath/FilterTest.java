@@ -405,6 +405,15 @@ public class FilterTest extends BaseTest {
         assertThat(filter(where("string-arr").anyof(list)).apply(createPredicateContext(json))).isEqualTo(false);
     }
 
+    @Test
+    public void array_anyof_varargs_evals() {
+        // "a" is one of string-arr's elements, so anyof must match even though
+        // string-arr is not a subset of {"a", "z"}
+        assertThat(filter(where("string-arr").anyof("a", "z")).apply(createPredicateContext(json))).isEqualTo(true);
+        assertThat(filter(where("string-arr").anyof("z", "b", "a")).apply(createPredicateContext(json))).isEqualTo(true);
+        assertThat(filter(where("string-arr").anyof("x", "y", "z")).apply(createPredicateContext(json))).isEqualTo(false);
+    }
+
     //----------------------------------------------------------------------------
     //
     // NONEOF

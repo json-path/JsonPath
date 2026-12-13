@@ -304,7 +304,7 @@ public class Criteria implements Predicate {
      * @return the criteria
      */
     public Criteria anyof(Object... o) {
-        return subsetof(Arrays.asList(o));
+        return anyof(Arrays.asList(o));
     }
 
     /**
