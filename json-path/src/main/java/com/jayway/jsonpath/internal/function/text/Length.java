@@ -70,6 +70,7 @@ public class Length implements PathFunction {
         } else if(ctx.configuration().jsonProvider().isMap(model)){
             return ctx.configuration().jsonProvider().length(model);
         }
-        return null;
+        Object value = ctx.configuration().jsonProvider().unwrap(model);
+        return value instanceof String ? ((String) value).length() : null;
     }
 }
