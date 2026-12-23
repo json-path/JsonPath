@@ -98,9 +98,15 @@ public class JsonPath {
     }
 
     /**
-     * Returns the string representation of this JsonPath
+     * Returns the string representation of the compiled path. Property names
+     * use bracket notation and each filter predicate appears as a {@code ?}
+     * placeholder. For example, {@code $.book[?(@.price < 10)].title} becomes
+     * {@code $['book'][?]['title']}.
+     * <p>
+     * Keep the original expression if you need to compile it again with
+     * the same inline filters.
      *
-     * @return path as String
+     * @return the compiled path as a string
      */
     public String getPath() {
         return this.path.toString();
