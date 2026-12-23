@@ -117,6 +117,9 @@ public abstract class PathToken {
                 }
                 ctx.jsonProvider().setProperty(merged, property, propertyVal);
             }
+            if (!ctx.forUpdate() && ctx.jsonProvider().getPropertyKeys(merged).isEmpty()) {
+                return;
+            }
             PathRef pathRef = ctx.forUpdate() ? PathRef.create(model, properties) : PathRef.NO_OP;
             ctx.addResult(evalPath, pathRef, merged);
         }
