@@ -60,13 +60,18 @@ public class GsonMappingProvider implements MappingProvider {
         }
     }
 
+    private static JsonElement asTree(Gson gson, Object source) {
+        return source instanceof JsonElement ? (JsonElement) source : gson.toJsonTree(source);
+    }
+
     @Override
     public <T> T map(Object source, Class<T> targetType, Configuration configuration) {
         if(source == null){
             return null;
         }
         try {
-            return factory.call().getAdapter(targetType).fromJsonTree((JsonElement) source);
+            Gson gson = factory.call();
+            return gson.getAdapter(targetType).fromJsonTree(asTree(gson, source));
         } catch (Exception e){
             throw new MappingException(e);
         }
@@ -78,7 +83,8 @@ public class GsonMappingProvider implements MappingProvider {
             return null;
         }
         try {
-            return (T) factory.call().getAdapter(TypeToken.get(targetType.getType())).fromJsonTree((JsonElement) source);
+            Gson gson = factory.call();
+            return (T) gson.getAdapter(TypeToken.get(targetType.getType())).fromJsonTree(asTree(gson, source));
         } catch (Exception e){
             throw new MappingException(e);
         }
