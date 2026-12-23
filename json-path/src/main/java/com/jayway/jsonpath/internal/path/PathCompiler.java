@@ -65,7 +65,7 @@ public class PathCompiler {
             ci.trim();
 
             if(!( ci.charAt(0) == DOC_CONTEXT)  && !( ci.charAt(0) == EVAL_CONTEXT)){
-                ci = new CharacterIndex("$." + path);
+                ci = new CharacterIndex((ci.charAt(0) == '.' ? "$" : "$.") + ci);
                 ci.trim();
             }
             if(ci.lastCharIs('.')){
