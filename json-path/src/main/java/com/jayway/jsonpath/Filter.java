@@ -124,12 +124,17 @@ public abstract class Filter implements Predicate {
             StringBuilder sb = new StringBuilder();
             sb.append("[?(");
             while (i.hasNext()){
-                String p = i.next().toString();
+                Predicate predicate = i.next();
+                String p = predicate.toString();
 
                 if(p.startsWith("[?(")){
                     p = p.substring(3, p.length() - 2);
                 }
-                sb.append(p);
+                if (predicate instanceof OrFilter) {
+                    sb.append('(').append(p).append(')');
+                } else {
+                    sb.append(p);
+                }
 
                 if(i.hasNext()){
                     sb.append(" && ");
@@ -148,10 +153,6 @@ public abstract class Filter implements Predicate {
         private OrFilter(Predicate left, Predicate right) {
             this.left = left;
             this.right = right;
-        }
-
-        public Filter and(final Predicate other){
-            return new OrFilter(left, new AndFilter(right, other));
         }
 
         @Override
