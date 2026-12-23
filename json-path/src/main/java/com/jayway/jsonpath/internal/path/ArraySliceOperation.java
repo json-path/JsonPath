@@ -15,11 +15,17 @@ public class ArraySliceOperation {
     private final Integer from;
     private final Integer to;
     private final Operation operation;
+    private final Integer step;
 
-    private ArraySliceOperation(Integer from, Integer to, Operation operation) {
+    private ArraySliceOperation(Integer from, Integer to, Operation operation, Integer step) {
+        this.step = step;
         this.from = from;
         this.to = to;
         this.operation = operation;
+    }
+
+    Integer step() {
+        return step;
     }
 
     public Integer from() {
@@ -41,6 +47,9 @@ public class ArraySliceOperation {
         sb.append(from == null ? "" : from.toString());
         sb.append(":");
         sb.append(to == null ? "" : to.toString());
+        if (step != null) {
+            sb.append(":").append(step);
+        }
         sb.append("]");
 
         return sb.toString();
@@ -54,13 +63,17 @@ public class ArraySliceOperation {
                 throw new InvalidPathException("Failed to parse SliceOperation: " + operation);
             }
         }
-        String[] tokens = operation.split(":");
+        String[] tokens = operation.split(":", -1);
+        if (tokens.length > 3) {
+            throw new InvalidPathException("Failed to parse SliceOperation: " + operation);
+        }
+        Integer step = tryRead(tokens, 2);
 
         Integer tempFrom = tryRead(tokens, 0);
         Integer tempTo = tryRead(tokens, 1);
         Operation tempOperation;
 
-        if (tempFrom != null && tempTo == null) {
+        if (step != null || (tempFrom != null && tempTo == null)) {
             tempOperation = Operation.SLICE_FROM;
         } else if (tempFrom != null) {
             tempOperation = Operation.SLICE_BETWEEN;
@@ -70,7 +83,7 @@ public class ArraySliceOperation {
             throw new InvalidPathException("Failed to parse SliceOperation: " + operation);
         }
 
-        return new ArraySliceOperation(tempFrom, tempTo, tempOperation);
+        return new ArraySliceOperation(tempFrom, tempTo, tempOperation, step);
     }
 
     private static Integer tryRead(String[] tokens, int idx){

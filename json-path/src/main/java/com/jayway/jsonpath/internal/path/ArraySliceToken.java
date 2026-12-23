@@ -32,6 +32,10 @@ public class ArraySliceToken extends ArrayPathToken {
     public void evaluate(String currentPath, PathRef parent, Object model, EvaluationContextImpl ctx) {
         if (!checkArrayModel(currentPath, model, ctx))
             return;
+        if (operation.step() != null) {
+            sliceWithStep(currentPath, model, ctx);
+            return;
+        }
         switch (operation.operation()) {
             case SLICE_FROM:
                 sliceFrom(currentPath, parent, model, ctx);
@@ -43,6 +47,28 @@ public class ArraySliceToken extends ArrayPathToken {
                 sliceTo(currentPath, parent, model, ctx);
                 break;
         }
+    }
+
+    private void sliceWithStep(String currentPath, Object model, EvaluationContextImpl ctx) {
+        int step = operation.step();
+        if (step == 0) {
+            return;
+        }
+        int length = ctx.jsonProvider().length(model);
+        int min = step > 0 ? 0 : -1;
+        int max = length + min;
+        int from = operation.from() == null ? (step > 0 ? min : max)
+                : bound(operation.from(), length, min, max);
+        int to = operation.to() == null ? (step > 0 ? max : min)
+                : bound(operation.to(), length, min, max);
+        for (long i = from; step > 0 ? i < to : i > to; i += step) {
+            handleArrayIndex((int) i, currentPath, model, ctx);
+        }
+    }
+
+    private static int bound(int value, int length, int min, int max) {
+        int index = value < 0 ? length + value : value;
+        return Math.min(max, Math.max(min, index));
     }
 
     private void sliceFrom(String currentPath, PathRef parent, Object model, EvaluationContextImpl ctx) {
