@@ -226,9 +226,8 @@ contains:
 
 `Indefinite` paths always returns a list (as represented by current JsonProvider).
 
-By default a simple object mapper is provided by the MappingProvider SPI. This allows you to specify the return type you
-want and the MappingProvider will
-try to perform the mapping. In the example below mapping between `Long` and `Date` is demonstrated.
+When you pass a return type to `read`, JsonPath uses the `MappingProvider` in its `Configuration`. With the built-in
+defaults, the provider can handle simple conversions, such as a `Long` to a `Date`:
 
 ```java
 String json = "{\"date_as_long\" : 1411455611975}";
@@ -236,13 +235,21 @@ String json = "{\"date_as_long\" : 1411455611975}";
 Date date = JsonPath.parse(json).read("$['date_as_long']", Date.class);
 ```
 
-If you configure JsonPath to use `JacksonMappingProvider`, `Jackson3MappingProvider`, `GsonMappingProvider`,
-or `JakartaJsonProvider` you can even
-map your JsonPath output directly into POJO's.
+Use a provider such as `JacksonMappingProvider`, `Jackson3MappingProvider`, `GsonMappingProvider`, or
+`JakartaMappingProvider` to map results to your own classes. JsonPath does not discover providers with Java's
+`ServiceLoader`. To use a provider for specific reads without changing the defaults, pass a `Configuration` to
+`JsonPath.using`. For example, with Gson on the classpath:
 
 ```java
-Book book = JsonPath.parse(json).read("$.store.book[0]", Book.class);
+Configuration gsonConfig = Configuration.builder()
+        .jsonProvider(new GsonJsonProvider())
+        .mappingProvider(new GsonMappingProvider())
+        .build();
+
+Book book = JsonPath.using(gsonConfig).parse(json).read("$.store.book[0]", Book.class);
 ```
+
+To change the application-wide defaults instead, see [JsonProvider SPI](#jsonprovider-spi).
 
 To obtain full generics type information, use TypeRef.
 
