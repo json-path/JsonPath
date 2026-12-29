@@ -15,7 +15,10 @@
 package com.jayway.jsonpath.internal.function.latebinding;
 
 import com.jayway.jsonpath.internal.function.Parameter;
+import com.jayway.jsonpath.spi.json.JakartaJsonProvider;
+import com.jayway.jsonpath.spi.json.JettisonProvider;
 import com.jayway.jsonpath.spi.json.JsonProvider;
+import com.jayway.jsonpath.spi.json.TapestryJsonProvider;
 
 /**
  * Defines the JSON document Late binding approach to function arguments.
@@ -38,6 +41,13 @@ public class JsonLateBindingValue implements ILateBindingValue {
      */
     @Override
     public Object get() {
-        return jsonProvider.parse(jsonParameter.getJson());
+        String json = jsonParameter.getJson();
+        // These providers require a structured document. Decode the string as an object member.
+        if (json != null && json.startsWith("\"") && (jsonProvider instanceof JakartaJsonProvider
+                || jsonProvider instanceof JettisonProvider || jsonProvider instanceof TapestryJsonProvider)) {
+            Object object = jsonProvider.parse("{\"value\":" + json + "}");
+            return jsonProvider.getMapValue(object, "value");
+        }
+        return jsonProvider.parse(json);
     }
 }
