@@ -396,6 +396,25 @@ public class FilterTest extends BaseTest {
     //
     //----------------------------------------------------------------------------
     @Test
+    public void negated_set_filters_include_missing_properties() {
+        DocumentContext items = JsonPath.parse("[{\"id\":1},{\"id\":2,\"sizes\":[\"S\"]},"
+                + "{\"id\":3,\"sizes\":[\"M\"]},{\"id\":4,\"sizes\":[]}]");
+
+        assertThat(items.<List<Integer>>read("$[?(@.sizes anyof ['M'])].id")).containsExactly(3);
+        assertThat(items.<List<Integer>>read("$[?(!(@.sizes anyof ['M']))].id")).containsExactly(1, 2, 4);
+        assertThat(items.<List<Integer>>read("$[?(@.sizes noneof ['M'])].id")).containsExactly(2, 4);
+        assertThat(items.<List<Integer>>read("$[?(!(@.sizes noneof ['M']))].id")).containsExactly(1, 3);
+    }
+
+    @Test
+    public void negated_set_filters_include_missing_right_operand() {
+        DocumentContext items = JsonPath.parse("[{\"id\":1,\"sizes\":[\"M\"]}]");
+
+        assertThat(items.<List<Integer>>read("$[?(!(@.sizes anyof @.wanted))].id")).containsExactly(1);
+        assertThat(items.<List<Integer>>read("$[?(!(@.sizes noneof @.wanted))].id")).containsExactly(1);
+    }
+
+    @Test
     public void array_anyof_evals() {
         List<String> list = Lists.newArrayList("a", "z");
         assertThat(filter(where("string-arr").anyof(list)).apply(createPredicateContext(json))).isEqualTo(true);
