@@ -338,6 +338,9 @@ public class EvaluatorFactory {
     private static class AnyOfEvaluator implements Evaluator {
         @Override
         public boolean evaluate(ValueNode left, ValueNode right, Predicate.PredicateContext ctx) {
+            if (left.isUndefinedNode() || right.isUndefinedNode()) {
+                return false;
+            }
             ValueListNode rightValueListNode;
             if (right.isJsonNode()) {
                 ValueNode vn = right.asJsonNode().asValueListNode(ctx);
@@ -375,6 +378,9 @@ public class EvaluatorFactory {
     private static class NoneOfEvaluator implements Evaluator {
         @Override
         public boolean evaluate(ValueNode left, ValueNode right, Predicate.PredicateContext ctx) {
+            if (left.isUndefinedNode() || right.isUndefinedNode()) {
+                return false;
+            }
             ValueListNode rightValueListNode;
             if (right.isJsonNode()) {
                 ValueNode vn = right.asJsonNode().asValueListNode(ctx);
